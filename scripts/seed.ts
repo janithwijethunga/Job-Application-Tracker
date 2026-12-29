@@ -221,7 +221,6 @@ async function seed() {
           columnId: column._id,
           boardId: board._id,
           userId: USER_ID,
-          status: columnName.toLowerCase().replace(" ", "-"),
           order: i * 100,
           createdAt: now,
           updatedAt: now,

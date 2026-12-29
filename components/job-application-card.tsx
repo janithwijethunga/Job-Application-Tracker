@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Banknote,
   ExternalLink,
@@ -78,10 +78,11 @@ export default function JobApplicationCard({
   const [moveError, setMoveError] = useState("");
   const [formData, setFormData] = useState(() => toFormData(job));
 
-  // Keep state updated if props mutate
-  useEffect(() => {
+  function openEditDialog() {
     setFormData(toFormData(job));
-  }, [job]);
+    setEditError("");
+    setIsEditing(true);
+  }
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -198,7 +199,7 @@ export default function JobApplicationCard({
               </DropdownMenuTrigger>
 
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                <DropdownMenuItem onClick={openEditDialog}>
                   <Pencil />
                   Edit
                 </DropdownMenuItem>

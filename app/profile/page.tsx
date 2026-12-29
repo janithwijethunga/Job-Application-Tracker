@@ -62,7 +62,8 @@ export default function ProfilePage() {
   const cvInputRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const email = session?.user.email ?? "";
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -82,15 +83,12 @@ export default function ProfilePage() {
     }
   }, [session, isPending, router]);
 
-  useEffect(() => {
-    if (session?.user) {
-      setName(session.user.name || "");
-      setEmail(session.user.email || "");
-      if (session.user.image) {
-        setAvatarUrl(session.user.image);
-      }
-    }
-  }, [session]);
+  // Fill in the form once the session has loaded.
+  if (session?.user && session.user.id !== loadedUserId) {
+    setLoadedUserId(session.user.id);
+    setName(session.user.name || "");
+    setAvatarUrl(session.user.image || null);
+  }
 
   useEffect(() => {
     async function loadCV() {

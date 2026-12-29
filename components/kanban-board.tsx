@@ -25,7 +25,7 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { useState, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { CSS } from "@dnd-kit/utilities";
 import { FormError } from "./form-error";
 
@@ -175,13 +175,14 @@ function SortableJobCard({
 }
 
 export default function KanbanBoard({ board }: KanbanBoardProps) {
-  const [mounted, setMounted] = useState(false);
+  // False on the server and while hydrating, then true.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
   const { columns, error, moveJob } = useBoard(board);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const sortedColumns =
     columns?.slice().sort((a, b) => a.order - b.order) || [];

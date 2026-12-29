@@ -69,7 +69,6 @@ export async function getUserBoard(userId: string): Promise<Board | null> {
         company: data.company,
         position: data.position,
         location: data.location,
-        status: data.status,
         notes: data.notes,
         salary: data.salary,
         jobUrl: data.jobUrl,

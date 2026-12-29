@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { updateJobApplication } from "../actions/job-applications";
 import { Board, Column, JobApplication } from "../models/models.types";
 
@@ -9,12 +9,11 @@ export function useBoard(initialBoard?: Board | null) {
   const [error, setError] = useState<string | null>(null);
   const [columns, setColumns] = useState<Column[]>(initialBoard?.columns || []);
 
-  useEffect(() => {
-    if (initialBoard) {
-      setBoard(initialBoard);
-      setColumns(initialBoard.columns || []);
-    }
-  }, [initialBoard]);
+  // The server sent a newer board, so replace the local copy.
+  if (initialBoard && initialBoard !== board) {
+    setBoard(initialBoard);
+    setColumns(initialBoard.columns || []);
+  }
 
   async function moveJob(
     jobApplicationId: string,

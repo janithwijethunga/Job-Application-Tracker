@@ -88,7 +88,6 @@ export async function createJob(
     tx.create(ref, {
       ...pickFields(data),
       tags: data.tags ?? [],
-      status: "applied",
       order: lastJob ? lastJob.order + ORDER_STEP : 0,
       columnId,
       boardId,
