@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Dummy values: the build only needs them to exist. No real secrets here.
+      FIREBASE_PROJECT_ID: demo-jobright
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      BETTER_AUTH_SECRET: ci-only-secret-that-is-not-used-anywhere
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
