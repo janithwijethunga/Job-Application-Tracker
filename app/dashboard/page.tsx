@@ -1,8 +1,7 @@
 import KanbanBoard from "@/components/kanban-board";
 import { KanbanSkeleton } from "@/components/kanban-skeleton";
 import { getSession } from "@/lib/auth/auth";
-import connectDB from "@/lib/db";
-import { Board } from "@/lib/models";
+import { getUserBoard } from "@/lib/data/boards";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
@@ -16,21 +15,7 @@ import {
 async function getBoard(userId: string) {
   "use cache";
 
-  await connectDB();
-
-  const boardDoc = await Board.findOne({
-    userId,
-    name: "Job Hunt",
-  }).populate({
-    path: "columns",
-    populate: {
-      path: "jobApplications",
-    },
-  });
-
-  if (!boardDoc) return null;
-
-  return JSON.parse(JSON.stringify(boardDoc));
+  return getUserBoard(userId);
 }
 
 async function DashboardPage() {

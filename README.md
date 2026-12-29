@@ -2,7 +2,7 @@
 
 ### Organize your job search. Track every opportunity. Move closer to your next offer.
 
-A high-performance, full-stack job application tracking platform built with **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS 4**, and **MongoDB**. Featuring an interactive Kanban interface with real-time drag-and-drop, secure authentication via Better-Auth, Cloudinary-backed document and media management with automatic legacy file cleanup, automated database seeding, and performance-tuned Server Actions.
+A high-performance, full-stack job application tracking platform built with **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS 4**, and **Firebase (Cloud Firestore)**. Featuring an interactive Kanban interface with real-time drag-and-drop, secure authentication via Better-Auth, Cloudinary-backed document and media management with automatic legacy file cleanup, automated database seeding, and performance-tuned Server Actions.
 
 Inspired by the [NextJS Full Course Tutorial by PedroTech](https://youtu.be/vCIsrOGNhas) and extended with enterprise cloud storage, strict cookie-size sanitization, client-side hydration guards, and production database patterns.
 
@@ -46,7 +46,7 @@ Manage the complete lifecycle of job applications from a single dashboard.
 - **Create applications:** Add new job opportunities with relevant details.
 - **Edit applications:** Update existing application information.
 - **Delete applications:** Remove opportunities that are no longer needed.
-- **Persistent storage:** Save application records in MongoDB.
+- **Persistent storage:** Save application records in Cloud Firestore.
 - **Personalized data:** Associate applications with authenticated users.
 
 ### 🗂️ 2. Interactive Kanban Board
@@ -90,7 +90,7 @@ Supported authentication functionality includes:
 - Automatic board initialization when a new account is created.
 - User-specific application records.
 
-Better Auth integrates with MongoDB through its MongoDB adapter.
+Better Auth stores its data in Firestore through the community `better-auth-firestore` adapter.
 
 ### 📝 5. Detailed Application Cards
 
@@ -130,7 +130,7 @@ The Kanban interface updates local application state when users move cards.
 
 The client then invokes a server action to persist the change.
 
-This approach enables responsive interactions while keeping application data in MongoDB.
+This approach enables responsive interactions while keeping application data in Firestore.
 
 ---
 
@@ -168,14 +168,13 @@ It does not require separate Express.js or React development servers.
 
 | Technology | Purpose |
 |---|---|
-| MongoDB | Document database |
-| Mongoose | Schema modeling and application data access |
-| MongoDB Node.js Driver | Native MongoDB connection used by Better Auth |
+| Cloud Firestore | Document database |
+| Firebase Admin SDK | Server-side Firestore access for the app and Better Auth |
 
 ### Authentication
 
 - Better Auth
-- Better Auth MongoDB adapter
+- Firestore adapter (`better-auth-firestore`)
 - Email/password authentication
 - Cookie-based sessions
 - Server-side session validation
@@ -216,7 +215,7 @@ After successful account creation, the application initializes a default job sea
 
 **3. Data Retrieval**
 
-The authenticated dashboard retrieves the user's board, populates its columns, and loads associated job applications.
+The authenticated dashboard retrieves the user's board along with its columns and job applications.
 
 **4. User Interaction**
 
@@ -224,11 +223,11 @@ Users create, update, delete, and move applications using React components.
 
 **5. Server-Side Operations**
 
-Server actions validate the user session and interact with Mongoose models.
+Server actions validate the user session and call the data functions in `lib/data/`.
 
 **6. Database Persistence**
 
-MongoDB stores application data and its relationships to boards, columns, and users.
+Firestore stores application data and its relationships to boards, columns, and users.
 
 **7. UI Refresh**
 
@@ -248,10 +247,11 @@ Server actions trigger dashboard revalidation after supported mutations.
 | `components/create-job-dialog.tsx` | Job application creation form |
 | `lib/actions/job-applications.ts` | Authenticated job application mutations |
 | `lib/auth/auth.ts` | Authentication and user initialization |
-| `lib/db.ts` | Cached Mongoose connection |
-| `lib/mongodb.ts` | Native MongoDB client |
-| `lib/models/` | MongoDB application schemas |
-| `lib/init-user-board.ts` | Initial Kanban pipeline creation |
+| `lib/firebase.ts` | Firebase Admin setup and Firestore collections |
+| `lib/data/boards.ts` | Board loading and initial Kanban pipeline creation |
+| `lib/data/job-applications.ts` | Job application reads and writes |
+| `lib/models/models.types.ts` | Shared TypeScript types |
+| `firestore.rules` | Security rules that block direct client access |
 | `lib/hooks/useBoards.ts` | Client board state management |
 | `scripts/seed.ts` | Development sample records |
 | `proxy.ts` | Authentication-page redirect logic |
@@ -289,17 +289,15 @@ job-application-tracker/
 │   ├── auth/
 │   │   ├── auth.ts                  # Server-side Better-Auth instance & session getters
 │   │   └── auth-client.ts           # Client-side Better-Auth methods (useSession, updateUser)
+│   ├── data/
+│   │   ├── boards.ts                # Board loading & default pipeline creation
+│   │   └── job-applications.ts      # Firestore reads & writes for job cards
 │   ├── hooks/
 │   │   └── useBoards.ts             # Optimistic drag-and-drop state manager hook
 │   ├── models/
-│   │   ├── board.ts                 # Mongoose Board schema
-│   │   ├── column.ts                # Mongoose Column schema
-│   │   ├── job-application.ts       # Mongoose Job Application schema
 │   │   └── models.types.ts          # Central TypeScript interfaces
 │   ├── cloudinary.ts                # Cloudinary SDK client configuration
-│   ├── db.ts                        # Globally cached Mongoose connection instance
-│   ├── mongodb.ts                   # Globally cached native MongoClient instance
-│   └── init-user-board.ts           # Post-signup automated pipeline initialization
+│   └── firebase.ts                  # Firebase Admin setup & Firestore collections
 ├── scripts/
 │   └── seed.ts                      # High-throughput mock data seeding script
 └── public/
@@ -348,14 +346,31 @@ Create a `.env.local` file in the project root.
 
 ```dotenv
 
-MONGODB_URI= 
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
 BETTER_AUTH_SECRET=
 BETTER_AUTH_URL=
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
 
+# Only needed for `npm run seed:jobs`
+SEED_USER_ID=
+
 ```
+
+### Firebase Setup
+
+1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
+2. Open **Firestore Database** and create a database in **production mode**.
+3. Open **Project settings → Service accounts** and choose **Generate new private key**.
+4. Copy `project_id`, `client_email`, and `private_key` from the downloaded JSON file into the matching variables above. Keep the private key in double quotes on one line, with its `\n` sequences intact. Never commit the JSON file.
+5. Deploy the security rules: `firebase deploy --only firestore:rules --project <project-id>`.
+
+No composite indexes are required. The Firebase Admin SDK needs Node.js 22 or later.
+
+To develop without a Firebase project, run `firebase emulators:start --only firestore --project demo-jobright` (requires Java 25 or later) and set `FIREBASE_PROJECT_ID=demo-jobright` and `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
 
 ---
 
@@ -392,7 +407,7 @@ Building modern web applications with a focus on clean interfaces, maintainable 
 
 ### 🚀 Track Smarter. Stay Organized. Land Your Next Opportunity.
 
-**Built with Next.js, React, TypeScript, and MongoDB.**
+**Built with Next.js, React, TypeScript, and Firebase.**
 
 **[💻 My Portfolio ](https://janithwijethunga.me)** ·
 

@@ -1,8 +1,8 @@
-import connectDB from "../lib/db";
-import "@/lib/models";
-import { Board, Column, JobApplication } from "@/lib/models";
+import { getUserBoard, initializeUserBoard } from "@/lib/data/boards";
+import { collections, db } from "@/lib/firebase";
 
-const USER_ID = "6ac9efad27be0a5cec2d9301";
+// The user's document ID in the Firestore "users" collection
+const USER_ID = process.env.SEED_USER_ID;
 
 const SAMPLE_JOBS = [
   // Wish List
@@ -154,7 +154,7 @@ const SAMPLE_JOBS = [
 async function seed() {
   if (!USER_ID) {
     console.error("❌ Error: SEED_USER_ID environment variable is required");
-    console.log("Usage: SEED_USER_ID=your-user-id npm run seed");
+    console.log("Add SEED_USER_ID=your-user-id to .env.local and try again");
     process.exit(1);
   }
 
@@ -162,53 +162,38 @@ async function seed() {
     console.log("🌱 Starting seed process...");
     console.log(`📋 Seeding data for user ID: ${USER_ID}`);
 
-    await connectDB();
-    console.log("✅ Connected to database");
-
-    // Find the user's board
-    let board = await Board.findOne({ userId: USER_ID, name: "Job Hunt" });
-
-    if (!board) {
-      console.log("⚠️  Board not found. Creating board...");
-      const { initializeUserBoard } = await import("../lib/init-user-board");
-      board = await initializeUserBoard(USER_ID);
-      console.log("✅ Board created");
-    } else {
-      console.log("✅ Board found");
+    // A mistyped ID would otherwise create a board that nobody can open
+    const user = await collections.users.doc(USER_ID).get();
+    if (!user.exists) {
+      console.error("❌ No user found with this ID. Sign up in the app first.");
+      process.exit(1);
     }
 
-    // Get all columns
-    const columns = await Column.find({ boardId: board._id }).sort({
-      order: 1,
-    });
-    console.log(`✅ Found ${columns.length} columns`);
+    // Create the board if the user doesn't have one yet
+    await initializeUserBoard(USER_ID);
+    const board = await getUserBoard(USER_ID);
 
-    if (columns.length === 0) {
+    if (!board || board.columns.length === 0) {
       console.error(
         "❌ No columns found. Please ensure the board has default columns."
       );
       process.exit(1);
     }
+    console.log(`✅ Found board with ${board.columns.length} columns`);
 
-    // Map column names to column IDs
-    const columnMap: Record<string, string> = {};
-    columns.forEach((col) => {
-      columnMap[col.name] = col._id.toString();
-    });
+    // Replace the user's existing job applications in a single batch
+    const batch = db.batch();
 
-    // Clear existing job applications for this user
-    const existingJobs = await JobApplication.find({ userId: USER_ID });
-    if (existingJobs.length > 0) {
+    const existingJobs = await collections.jobApplications
+      .where("userId", "==", USER_ID)
+      .get();
+    if (!existingJobs.empty) {
       console.log(
-        `🗑️  Deleting ${existingJobs.length} existing job applications...`
+        `🗑️  Deleting ${existingJobs.size} existing job applications...`
       );
-      await JobApplication.deleteMany({ userId: USER_ID });
-
-      // Clear job applications from columns
-      for (const column of columns) {
-        column.jobApplications = [];
-        await column.save();
-      }
+      existingJobs.forEach((doc) => {
+        batch.delete(doc.ref);
+      });
     }
 
     // Distribute jobs across columns
@@ -220,43 +205,32 @@ async function seed() {
       Rejected: SAMPLE_JOBS.slice(12, 15),
     };
 
+    const now = new Date();
     let totalCreated = 0;
 
     for (const [columnName, jobs] of Object.entries(jobsByColumn)) {
-      const columnId = columnMap[columnName];
-      if (!columnId) {
+      const column = board.columns.find((c) => c.name === columnName);
+      if (!column) {
         console.warn(`⚠️  Column "${columnName}" not found, skipping...`);
         continue;
       }
 
-      const column = columns.find((c) => c.name === columnName);
-      if (!column) continue;
-
-      for (let i = 0; i < jobs.length; i++) {
-        const jobData = jobs[i];
-        const jobApplication = await JobApplication.create({
-          company: jobData.company,
-          position: jobData.position,
-          location: jobData.location,
-          tags: jobData.tags,
-          description: jobData.description,
-          jobUrl: jobData.jobUrl,
-          salary: jobData.salary,
-          columnId: columnId,
+      jobs.forEach((job, i) => {
+        batch.create(collections.jobApplications.doc(), {
+          ...job,
+          columnId: column._id,
           boardId: board._id,
           userId: USER_ID,
           status: columnName.toLowerCase().replace(" ", "-"),
-          order: i,
-          notes: jobData.notes,
+          order: i * 100,
+          createdAt: now,
+          updatedAt: now,
         });
-
-        column.jobApplications.push(jobApplication._id);
-        totalCreated++;
-      }
-
-      await column.save();
-      console.log(`✅ Added ${jobs.length} jobs to "${columnName}" column`);
+      });
+      totalCreated += jobs.length;
     }
+
+    await batch.commit();
 
     console.log(`\n🎉 Seed completed successfully!`);
     console.log(`📊 Created ${totalCreated} job applications`);

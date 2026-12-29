@@ -1,16 +1,10 @@
 "use server";
 
 import { getSession } from "@/lib/auth/auth";
-import { mongoDb } from "@/lib/mongodb";
+import { collections } from "@/lib/firebase";
 import cloudinary from "@/lib/cloudinary";
-import { ObjectId, Filter, Document } from "mongodb";
+import { FieldValue } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
-
-function getFilter(userId: string): Filter<Document> {
-  return ObjectId.isValid(userId)
-    ? ({ _id: new ObjectId(userId) } as Filter<Document>)
-    : ({ _id: userId } as any);
-}
 
 // Helper to extract Cloudinary public_id from existing URL
 function getCloudinaryPublicIdFromUrl(url: string): string | null {
@@ -35,12 +29,10 @@ export async function uploadAvatarAction(formData: FormData) {
     const file = formData.get("file") as File;
     if (!file) return { success: false, error: "No file provided" };
 
-    const collection = mongoDb.collection("user");
+    const userRef = collections.users.doc(session.user.id);
 
     // Retrieve existing user record to check for an old avatar
-    const currentUser = await collection.findOne(getFilter(session.user.id), {
-      projection: { image: 1, avatarPublicId: 1 },
-    });
+    const currentUser = (await userRef.get()).data();
 
     const oldPublicId =
       currentUser?.avatarPublicId ||
@@ -88,11 +80,9 @@ export async function uploadAvatarAction(formData: FormData) {
     const secureUrl = uploadResult.secure_url;
     const fullPublicId = uploadResult.public_id; // Will be "jobright/avatars/avatar_..."
 
-    await collection.updateOne(getFilter(session.user.id), {
-      $set: {
-        image: secureUrl,
-        avatarPublicId: fullPublicId,
-      },
+    await userRef.update({
+      image: secureUrl,
+      avatarPublicId: fullPublicId,
     });
 
     revalidatePath("/profile");
@@ -112,12 +102,10 @@ export async function uploadCVAction(formData: FormData) {
     const file = formData.get("file") as File;
     if (!file) return { success: false, error: "No file provided" };
 
-    const collection = mongoDb.collection("user");
+    const userRef = collections.users.doc(session.user.id);
 
     // Check if an existing CV is already stored and delete it from Cloudinary
-    const currentUser = await collection.findOne(getFilter(session.user.id), {
-      projection: { cv: 1 },
-    });
+    const currentUser = (await userRef.get()).data();
 
     if (currentUser?.cv?.publicId) {
       try {
@@ -165,9 +153,7 @@ export async function uploadCVAction(formData: FormData) {
       uploadedAt: new Date(),
     };
 
-    await collection.updateOne(getFilter(session.user.id), {
-      $set: { cv: cvData },
-    });
+    await userRef.update({ cv: cvData });
 
     revalidatePath("/profile");
     return { success: true, cv: { ...cvData, uploadedAt: "Just now" } };
@@ -183,10 +169,8 @@ export async function deleteCVAction() {
     const session = await getSession();
     if (!session?.user?.id) return { success: false, error: "Unauthorized" };
 
-    const collection = mongoDb.collection("user");
-    const userDoc = await collection.findOne(getFilter(session.user.id), {
-      projection: { cv: 1 },
-    });
+    const userRef = collections.users.doc(session.user.id);
+    const userDoc = (await userRef.get()).data();
 
     if (userDoc?.cv?.publicId) {
       await cloudinary.uploader.destroy(userDoc.cv.publicId, {
@@ -195,9 +179,7 @@ export async function deleteCVAction() {
       });
     }
 
-    await collection.updateOne(getFilter(session.user.id), {
-      $unset: { cv: "" },
-    });
+    await userRef.update({ cv: FieldValue.delete() });
 
     revalidatePath("/profile");
     return { success: true };
@@ -213,10 +195,8 @@ export async function getCVAction() {
     const session = await getSession();
     if (!session?.user?.id) return null;
 
-    const collection = mongoDb.collection("user");
-    const userDoc = await collection.findOne(getFilter(session.user.id), {
-      projection: { cv: 1 },
-    });
+    const userRef = collections.users.doc(session.user.id);
+    const userDoc = (await userRef.get()).data();
 
     if (!userDoc?.cv) return null;
 
@@ -224,7 +204,7 @@ export async function getCVAction() {
       name: userDoc.cv.name,
       size: userDoc.cv.size,
       url: userDoc.cv.url,
-      uploadedAt: new Date(userDoc.cv.uploadedAt).toLocaleDateString(),
+      uploadedAt: userDoc.cv.uploadedAt.toDate().toLocaleDateString(),
     };
   } catch (error) {
     console.error("Fetch CV Error:", error);

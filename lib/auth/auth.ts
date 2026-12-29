@@ -1,14 +1,12 @@
 import { betterAuth } from "better-auth";
-import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { firestoreAdapter } from "better-auth-firestore";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { mongoClient, mongoDb } from "../mongodb";
-import { initializeUserBoard } from "../init-user-board";
+import { initializeUserBoard } from "../data/boards";
+import { db } from "../firebase";
 
 export const auth = betterAuth({
-  database: mongodbAdapter(mongoDb as any, {
-    client: mongoClient as any,
-  }),
+  database: firestoreAdapter({ firestore: db }),
 
   session: {
     cookieCache: {
@@ -25,13 +23,10 @@ export const auth = betterAuth({
     user: {
       create: {
         after: async (user) => {
-          const userId = user.id || (user as any)._id?.toString();
-          if (userId) {
-            try {
-              await initializeUserBoard(userId);
-            } catch (error) {
-              console.error("Board initialization failed:", error);
-            }
+          try {
+            await initializeUserBoard(user.id);
+          } catch (error) {
+            console.error("Board initialization failed:", error);
           }
         },
       },
