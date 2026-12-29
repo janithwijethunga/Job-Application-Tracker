@@ -42,7 +42,7 @@ export default function Home() {
               Save job postings, track every stage, and keep your notes
               together. No more messy spreadsheets.
             </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
               <Link href="/sign-up" className={buttonVariants({ size: "lg" })}>
                 Get started free
                 <ArrowRight />
@@ -121,7 +121,7 @@ export default function Home() {
                     key={stage.name}
                     className={cn(
                       "flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium",
-                      stage.tint
+                      stage.tint,
                     )}
                   >
                     <span className={cn("size-2 rounded-full", stage.dot)} />

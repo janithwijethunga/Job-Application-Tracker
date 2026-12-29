@@ -27,6 +27,7 @@ import {
 } from "@dnd-kit/sortable";
 import { useState, useEffect } from "react";
 import { CSS } from "@dnd-kit/utilities";
+import { FormError } from "./form-error";
 
 interface KanbanBoardProps {
   board: Board;
@@ -62,14 +63,14 @@ function DroppableColumn({
       aria-label={column.name}
       className={cn(
         "flex min-h-80 w-72 shrink-0 flex-col rounded-2xl bg-muted transition-colors lg:w-auto lg:min-w-64 lg:flex-1 lg:basis-0",
-        isOver && "bg-primary-tint ring-2 ring-primary/40 ring-inset"
+        isOver && "bg-primary-tint ring-2 ring-primary/40 ring-inset",
       )}
     >
       <div className="flex items-center gap-2 px-3 pt-3 pb-1">
         <h2
           className={cn(
             "flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold",
-            stage.tint
+            stage.tint,
           )}
         >
           <span
@@ -176,7 +177,7 @@ function SortableJobCard({
 export default function KanbanBoard({ board }: KanbanBoardProps) {
   const [mounted, setMounted] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const { columns, moveJob } = useBoard(board);
+  const { columns, error, moveJob } = useBoard(board);
 
   useEffect(() => {
     setMounted(true);
@@ -332,6 +333,11 @@ export default function KanbanBoard({ board }: KanbanBoardProps) {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
+      {error && (
+        <div className="mb-4">
+          <FormError>{error}</FormError>
+        </div>
+      )}
       {columnList}
 
       <DragOverlay dropAnimation={null}>

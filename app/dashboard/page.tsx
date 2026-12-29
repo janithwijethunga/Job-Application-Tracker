@@ -5,7 +5,7 @@ import CreateJobApplicationDialog from "@/components/create-job-dialog";
 import KanbanBoard from "@/components/kanban-board";
 import { KanbanSkeleton } from "@/components/kanban-skeleton";
 import { getSession } from "@/lib/auth/auth";
-import { getUserBoard } from "@/lib/data/boards";
+import { getUserBoard, initializeUserBoard } from "@/lib/data/boards";
 import { getStage } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 
@@ -25,30 +25,34 @@ async function DashboardPage() {
     redirect("/sign-in");
   }
 
-  const board = await getBoard(session.user.id);
+  let board = await getBoard(session.user.id);
+  if (!board) {
+    await initializeUserBoard(session.user.id);
+    board = await getUserBoard(session.user.id);
+  }
 
   // Compute live stats from board
   const allColumns = board?.columns || [];
   const totalApplications = allColumns.reduce(
     (acc, col) => acc + (col.jobApplications?.length || 0),
-    0
+    0,
   );
 
-  const activeInterviews =
-    allColumns
-      .filter((col) =>
-        /interview|screening|tech/i.test(col.name)
-      )
-      .reduce((acc, col) => acc + (col.jobApplications?.length || 0), 0);
+  const activeInterviews = allColumns
+    .filter((col) => /interview|screening|tech/i.test(col.name))
+    .reduce((acc, col) => acc + (col.jobApplications?.length || 0), 0);
 
-  const offersReceived =
-    allColumns
-      .filter((col) => /offer/i.test(col.name))
-      .reduce((acc, col) => acc + (col.jobApplications?.length || 0), 0);
+  const offersReceived = allColumns
+    .filter((col) => /offer/i.test(col.name))
+    .reduce((acc, col) => acc + (col.jobApplications?.length || 0), 0);
+
+  const sentApplications = allColumns
+    .filter((col) => col.name !== "Wish List")
+    .reduce((acc, col) => acc + col.jobApplications.length, 0);
 
   const offerRate =
-    totalApplications > 0
-      ? `${Math.round((offersReceived / totalApplications) * 100)}%`
+    sentApplications > 0
+      ? `${Math.round((offersReceived / sentApplications) * 100)}%`
       : "0%";
 
   const stats = [

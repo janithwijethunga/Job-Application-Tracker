@@ -9,7 +9,6 @@ export function useBoard(initialBoard?: Board | null) {
   const [error, setError] = useState<string | null>(null);
   const [columns, setColumns] = useState<Column[]>(initialBoard?.columns || []);
 
-
   useEffect(() => {
     if (initialBoard) {
       setBoard(initialBoard);
@@ -17,14 +16,13 @@ export function useBoard(initialBoard?: Board | null) {
     }
   }, [initialBoard]);
 
-
   async function moveJob(
     jobApplicationId: string,
     newColumnId: string,
-    newOrder: number
+    newOrder: number,
   ) {
-
-
+    const previousColumns = columns;
+    setError(null);
     setColumns((prev) => {
       const newColumns = prev.map((col) => ({
         ...col,
@@ -36,27 +34,25 @@ export function useBoard(initialBoard?: Board | null) {
       let jobToMove: JobApplication | null = null;
       let oldColumnId: string | null = null;
 
-
       for (const col of newColumns) {
         const jobIndex = col.jobApplications.findIndex(
-          (j) => j._id === jobApplicationId
+          (j) => j._id === jobApplicationId,
         );
 
         if (jobIndex !== -1 && jobIndex !== undefined) {
           jobToMove = col.jobApplications[jobIndex];
           oldColumnId = col._id;
           col.jobApplications = col.jobApplications.filter(
-            (job) => job._id !== jobApplicationId
+            (job) => job._id !== jobApplicationId,
           );
 
           break;
-
         }
       }
 
       if (jobToMove && oldColumnId) {
         const targetColumnIndex = newColumns.findIndex(
-          (col) => col._id === newColumnId
+          (col) => col._id === newColumnId,
         );
 
         if (targetColumnIndex !== -1) {
@@ -75,8 +71,6 @@ export function useBoard(initialBoard?: Board | null) {
             order: idx * 100,
           }));
 
-
-
           newColumns[targetColumnIndex] = {
             ...targetColumn,
             jobApplications: jobsWithUpdatedOrders,
@@ -92,9 +86,11 @@ export function useBoard(initialBoard?: Board | null) {
         columnId: newColumnId,
         order: newOrder,
       });
-
+      if (result.error) throw new Error(result.error);
     } catch (err) {
-      console.error("Error", err);
+      console.error("Failed to move job:", err);
+      setColumns(previousColumns);
+      setError("We couldn't move this job. Please try again.");
     }
   }
 

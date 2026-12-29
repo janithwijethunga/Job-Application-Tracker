@@ -13,9 +13,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import coverImage from "@/public/photos/profile-cover.webp";
+import { MAX_AVATAR_BYTES, MAX_CV_BYTES, uploadToCloudinary } from "@/lib/uploads";
 import {
-  uploadAvatarAction,
-  uploadCVAction,
+  createAvatarUploadAction,
+  createCVUploadAction,
+  saveAvatarAction,
+  saveCVAction,
   deleteCVAction,
   getCVAction,
 } from "./actions";
@@ -55,7 +58,6 @@ export default function ProfilePage() {
     name: string;
     size: string;
     uploadedAt: string;
-    url: string;
   } | null>(null);
   const cvInputRef = useRef<HTMLInputElement>(null);
 
@@ -120,27 +122,37 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_AVATAR_BYTES) {
       setAvatarError("Choose an image under 5 MB.");
       return;
     }
 
     setAvatarError("");
     setIsUploadingAvatar(true);
-    const formData = new FormData();
-    formData.append("file", file);
 
-    const res = await uploadAvatarAction(formData);
+    try {
+      const signed = await createAvatarUploadAction({ size: file.size });
+      if (!signed.success) {
+        setAvatarError(signed.error);
+        return;
+      }
 
-    if (res.success && res.url) {
-      setAvatarUrl(res.url);
-      await updateUser({ image: res.url });
-    } else {
+      const publicId = await uploadToCloudinary(file, signed.upload);
+      const saved = await saveAvatarAction(publicId);
+      if (!saved.success) {
+        setAvatarError(saved.error);
+        return;
+      }
+
+      setAvatarUrl(saved.url);
+      await updateUser({ image: saved.url });
+    } catch (error) {
+      console.error(error);
       setAvatarError("We couldn't upload your photo. Please try again.");
+    } finally {
+      setIsUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
     }
-
-    setIsUploadingAvatar(false);
-    if (avatarInputRef.current) avatarInputRef.current.value = "";
   }
   
 
@@ -173,26 +185,39 @@ export default function ProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 10 * 1024 * 1024) {
+    if (file.size > MAX_CV_BYTES) {
       setCvError("Choose a file under 10 MB.");
       return;
     }
 
     setCvError("");
     setIsUploadingCv(true);
-    const formData = new FormData();
-    formData.append("file", file);
 
-    const res = await uploadCVAction(formData);
+    try {
+      const signed = await createCVUploadAction({
+        name: file.name,
+        size: file.size,
+      });
+      if (!signed.success) {
+        setCvError(signed.error);
+        return;
+      }
 
-    if (res.success && res.cv) {
-      setCvFile(res.cv);
-    } else {
+      const publicId = await uploadToCloudinary(file, signed.upload);
+      const saved = await saveCVAction(publicId, file.name);
+      if (!saved.success) {
+        setCvError(saved.error);
+        return;
+      }
+
+      setCvFile(saved.cv);
+    } catch (error) {
+      console.error(error);
       setCvError("We couldn't upload your CV. Please try again.");
+    } finally {
+      setIsUploadingCv(false);
+      if (cvInputRef.current) cvInputRef.current.value = "";
     }
-
-    setIsUploadingCv(false);
-    if (cvInputRef.current) cvInputRef.current.value = "";
   }
 
   // Delete CV
@@ -357,10 +382,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <a
-                    href={cvFile.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download={cvFile.name}
+                    href="/api/cv"
                     className={buttonVariants({ size: "sm" })}
                   >
                     <Download />
