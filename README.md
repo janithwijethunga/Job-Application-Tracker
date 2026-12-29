@@ -1,5 +1,7 @@
 # 💼 Jobright — Production Job Application Tracker
 
+![CI](https://github.com/janithwijethunga/Job-Application-Tracker/actions/workflows/ci.yml/badge.svg)
+
 ### Organize your job search. Track every opportunity. Move closer to your next offer.
 
 A high-performance, full-stack job application tracking platform built with **Next.js 16 (App Router)**, **React 19**, **Tailwind CSS 4**, and **Firebase (Cloud Firestore)**. Featuring an interactive Kanban interface with real-time drag-and-drop, secure authentication via Better-Auth, Cloudinary-backed document and media management with automatic legacy file cleanup, automated database seeding, and performance-tuned Server Actions.
