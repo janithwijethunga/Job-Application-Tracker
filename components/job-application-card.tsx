@@ -1,16 +1,27 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { JobApplication, Column } from "@/lib/models/models.types";
-import { Card, CardContent } from "./ui/card";
-import { Button } from "./ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
+  Banknote,
+  ExternalLink,
+  Loader2,
+  MapPin,
+  MoreHorizontal,
+  NotebookPen,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import { JobApplication, Column } from "@/lib/models/models.types";
+import {
+  deleteJobApplication,
+  updateJobApplication,
+} from "@/lib/actions/job-applications";
+import { getStage } from "@/lib/stages";
+import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "./confirm-dialog";
+import { FormError } from "./form-error";
+import { JobFormFields } from "./job-form-fields";
+import { Button, buttonVariants } from "./ui/button";
 import {
   Dialog,
   DialogContent,
@@ -18,41 +29,27 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "./ui/label";
-import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
+} from "./ui/dialog";
 import {
-  Edit2,
-  ExternalLink,
-  MoreHorizontal,
-  Trash2,
-  MapPin,
-  Banknote,
-  FileText,
-  ArrowRightLeft,
-  Loader2,
-} from "lucide-react";
-import {
-  deleteJobApplication,
-  updateJobApplication,
-} from "@/lib/actions/job-applications";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 
 interface JobApplicationCardProps {
   job: JobApplication;
   columns: Column[];
-  dragHandleProps?: React.HTMLAttributes<HTMLElement>;
+  dragHandleProps?: React.HTMLAttributes<HTMLElement> & {
+    ref?: React.Ref<HTMLElement>;
+  };
 }
 
-export default function JobApplicationCard({
-  job,
-  columns,
-  dragHandleProps,
-}: JobApplicationCardProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [formData, setFormData] = useState({
+function toFormData(job: JobApplication) {
+  return {
     company: job.company,
     position: job.position,
     location: job.location || "",
@@ -62,26 +59,34 @@ export default function JobApplicationCard({
     columnId: job.columnId || "",
     tags: job.tags?.join(", ") || "",
     description: job.description || "",
-  });
+  };
+}
+
+export default function JobApplicationCard({
+  job,
+  columns,
+  dragHandleProps,
+}: JobApplicationCardProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const [moveError, setMoveError] = useState("");
+  const [formData, setFormData] = useState(() => toFormData(job));
 
   // Keep state updated if props mutate
   useEffect(() => {
-    setFormData({
-      company: job.company,
-      position: job.position,
-      location: job.location || "",
-      notes: job.notes || "",
-      salary: job.salary || "",
-      jobUrl: job.jobUrl || "",
-      columnId: job.columnId || "",
-      tags: job.tags?.join(", ") || "",
-      description: job.description || "",
-    });
+    setFormData(toFormData(job));
   }, [job]);
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
     setIsSubmitting(true);
+    setEditError("");
     try {
       const result = await updateJobApplication(job._id, {
         ...formData,
@@ -93,308 +98,216 @@ export default function JobApplicationCard({
 
       if (!result?.error) {
         setIsEditing(false);
+      } else {
+        setEditError("We couldn't save your changes. Please try again.");
       }
     } catch (err) {
       console.error("Failed to update job application: ", err);
+      setEditError("We couldn't save your changes. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleDelete() {
+    setIsDeleting(true);
+    setDeleteError("");
     try {
       const result = await deleteJobApplication(job._id);
       if (result?.error) {
         console.error("Failed to delete job application:", result.error);
+        setDeleteError("We couldn't delete this job. Please try again.");
+      } else {
+        setIsConfirmingDelete(false);
       }
     } catch (err) {
       console.error("Failed to delete job application: ", err);
+      setDeleteError("We couldn't delete this job. Please try again.");
+    } finally {
+      setIsDeleting(false);
     }
   }
 
   async function handleMove(newColumnId: string) {
+    setMoveError("");
     try {
-      await updateJobApplication(job._id, { columnId: newColumnId });
+      const result = await updateJobApplication(job._id, {
+        columnId: newColumnId,
+      });
+      if (result?.error) {
+        setMoveError("We couldn't move this job. Please try again.");
+      }
     } catch (err) {
       console.error("Failed to move job application: ", err);
+      setMoveError("We couldn't move this job. Please try again.");
     }
   }
 
-  const companyInitials = job.company
-    ? job.company
-        .split(" ")
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "JB";
+  const { ref: dragHandleRef, ...dragHandleAttributes } = dragHandleProps ?? {};
+  const otherColumns = columns.filter((c) => c._id !== job.columnId);
 
   return (
     <>
-      <Card
-        className="group relative select-none rounded-xl border border-slate-200/80 bg-white p-0 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-        {...dragHandleProps}
+      <div
+        ref={dragHandleRef as React.Ref<HTMLDivElement>}
+        {...dragHandleAttributes}
+        className={cn(
+          "rounded-xl border bg-card p-3.5 shadow-card transition-colors select-none hover:border-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          dragHandleProps && "cursor-grab"
+        )}
       >
-        <CardContent className="p-4">
-          {/* Card Header: Avatar + Title/Company + Dropdown Actions */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
-                {companyInitials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h4 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {job.position}
-                </h4>
-                <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {job.company}
-                </p>
-              </div>
-            </div>
-
-            {/* Actions Menu */}
-            <div className="flex shrink-0 items-center gap-1">
-              {job.jobUrl && (
-                <a
-                  href={job.jobUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="rounded-md p-1 text-slate-400 opacity-60 transition-opacity hover:bg-slate-100 hover:text-slate-900 hover:opacity-100 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                  aria-label="Open job posting"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
-
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 opacity-80 transition-opacity hover:bg-slate-100 hover:text-slate-800 group-hover:opacity-100 focus:outline-none dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                  <span className="sr-only">Open menu</span>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent align="end" className="w-48 text-xs">
-                  <DropdownMenuItem onClick={() => setIsEditing(true)}>
-                    <Edit2 className="mr-2 h-3.5 w-3.5" />
-                    Edit Application
-                  </DropdownMenuItem>
-
-                  {columns.length > 1 && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                        Move to
-                      </div>
-                      {columns
-                        .filter((c) => c._id !== job.columnId)
-                        .map((column) => (
-                          <DropdownMenuItem
-                            key={column._id}
-                            onClick={() => handleMove(column._id)}
-                          >
-                            <ArrowRightLeft className="mr-2 h-3.5 w-3.5" />
-                            {column.name}
-                          </DropdownMenuItem>
-                        ))}
-                    </>
-                  )}
-
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-red-600 focus:bg-red-50 focus:text-red-700 dark:focus:bg-red-950/40 dark:focus:text-red-400"
-                    onClick={handleDelete}
-                  >
-                    <Trash2 className="mr-2 h-3.5 w-3.5" />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+        <div className="flex items-start justify-between gap-1">
+          <div className="min-w-0 pt-0.5">
+            <h3 className="text-sm leading-snug font-semibold wrap-break-word">
+              {job.position}
+            </h3>
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">
+              {job.company}
+            </p>
           </div>
 
-          {/* Description Preview */}
-          {job.description && (
-            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              {job.description}
-            </p>
-          )}
+          <div className="-mt-1 -mr-1.5 flex shrink-0">
+            {job.jobUrl && (
+              <a
+                href={job.jobUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`Open the job posting for ${job.position} in a new tab`}
+                className={buttonVariants({
+                  variant: "ghost",
+                  size: "icon-sm",
+                  className: "size-8 text-muted-foreground",
+                })}
+              >
+                <ExternalLink />
+              </a>
+            )}
 
-          {/* Metadata Badges: Salary, Location, Notes indicator */}
-          {(job.salary || job.location || job.notes) && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              {job.salary && (
-                <div className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/10 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-500/20">
-                  <Banknote className="h-3 w-3" />
-                  <span>{job.salary}</span>
-                </div>
-              )}
-              {job.location && (
-                <div className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  <MapPin className="h-3 w-3" />
-                  <span className="truncate max-w-30">{job.location}</span>
-                </div>
-              )}
-              {job.notes && (
-                <span
-                  title="Has notes"
-                  className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={`Actions for ${job.position} at ${job.company}`}
+                onClick={(e) => e.stopPropagation()}
+                className={buttonVariants({
+                  variant: "ghost",
+                  size: "icon-sm",
+                  className: "size-8 text-muted-foreground",
+                })}
+              >
+                <MoreHorizontal />
+              </DropdownMenuTrigger>
+
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={() => setIsEditing(true)}>
+                  <Pencil />
+                  Edit
+                </DropdownMenuItem>
+
+                {otherColumns.length > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Move to</DropdownMenuLabel>
+                      {otherColumns.map((column) => (
+                        <DropdownMenuItem
+                          key={column._id}
+                          onClick={() => handleMove(column._id)}
+                        >
+                          <span className="flex size-4 items-center justify-center">
+                            <span
+                              className={cn(
+                                "size-2 rounded-full",
+                                getStage(column.name).dot
+                              )}
+                            />
+                          </span>
+                          {column.name}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuGroup>
+                  </>
+                )}
+
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setIsConfirmingDelete(true)}
                 >
-                  <FileText className="h-3 w-3" />
-                </span>
-              )}
-            </div>
-          )}
+                  <Trash2 />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
 
-          {/* Tags */}
-          {job.tags && job.tags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5 pt-1">
-              {job.tags.map((tag, index) => (
-                <span
-                  key={index}
-                  className="rounded-md bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-blue-700/10 dark:bg-blue-950/50 dark:text-blue-300 dark:ring-blue-400/20"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        {job.description && (
+          <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+            {job.description}
+          </p>
+        )}
 
-      {/* Edit Dialog */}
+        {(job.salary || job.location || job.notes) && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {job.salary && (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Banknote aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="truncate">{job.salary}</span>
+              </span>
+            )}
+            {job.location && (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="truncate">{job.location}</span>
+              </span>
+            )}
+            {job.notes && (
+              <span className="flex items-center gap-1.5">
+                <NotebookPen aria-hidden="true" className="size-3.5" />
+                Notes
+              </span>
+            )}
+          </div>
+        )}
+
+        {job.tags && job.tags.length > 0 && (
+          <ul aria-label="Tags" className="mt-3 flex flex-wrap gap-1.5">
+            {job.tags.map((tag, index) => (
+              <li
+                key={index}
+                className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium"
+              >
+                {tag}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {moveError && (
+          <p role="alert" className="mt-3 text-xs text-destructive">
+            {moveError}
+          </p>
+        )}
+      </div>
+
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
-        <DialogContent className="max-w-xl sm:rounded-2xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold">
-              Edit Application
-            </DialogTitle>
-            <DialogDescription className="text-sm text-slate-500">
-              Update details for {job.position} at {job.company}.
+            <DialogTitle>Edit job</DialogTitle>
+            <DialogDescription>
+              {job.position} at {job.company}
             </DialogDescription>
           </DialogHeader>
 
-          <form className="space-y-4 pt-2" onSubmit={handleUpdate}>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="company" className="text-xs font-semibold">
-                  Company *
-                </Label>
-                <Input
-                  id="company"
-                  required
-                  value={formData.company}
-                  onChange={(e) =>
-                    setFormData({ ...formData, company: e.target.value })
-                  }
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="position" className="text-xs font-semibold">
-                  Position *
-                </Label>
-                <Input
-                  id="position"
-                  required
-                  value={formData.position}
-                  onChange={(e) =>
-                    setFormData({ ...formData, position: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="location" className="text-xs font-semibold">
-                  Location
-                </Label>
-                <Input
-                  id="location"
-                  placeholder="e.g., Remote / New York, NY"
-                  value={formData.location}
-                  onChange={(e) =>
-                    setFormData({ ...formData, location: e.target.value })
-                  }
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="salary" className="text-xs font-semibold">
-                  Salary
-                </Label>
-                <Input
-                  id="salary"
-                  placeholder="e.g., $120,000 - $140,000"
-                  value={formData.salary}
-                  onChange={(e) =>
-                    setFormData({ ...formData, salary: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="jobUrl" className="text-xs font-semibold">
-                Job Posting URL
-              </Label>
-              <Input
-                id="jobUrl"
-                type="url"
-                placeholder="https://..."
-                value={formData.jobUrl}
-                onChange={(e) =>
-                  setFormData({ ...formData, jobUrl: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="tags" className="text-xs font-semibold">
-                Tags (comma-separated)
-              </Label>
-              <Input
-                id="tags"
-                placeholder="React, TypeScript, Next.js"
-                value={formData.tags}
-                onChange={(e) =>
-                  setFormData({ ...formData, tags: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="description" className="text-xs font-semibold">
-                Description
-              </Label>
-              <Textarea
-                id="description"
-                rows={2}
-                placeholder="Role summary or core qualifications..."
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="notes" className="text-xs font-semibold">
-                Personal Notes
-              </Label>
-              <Textarea
-                id="notes"
-                rows={3}
-                placeholder="Interview stages, referrals, recruiter contact..."
-                value={formData.notes}
-                onChange={(e) =>
-                  setFormData({ ...formData, notes: e.target.value })
-                }
-              />
-            </div>
-
-            <DialogFooter className="gap-2 pt-2 sm:gap-0">
+          <form className="space-y-5" onSubmit={handleUpdate}>
+            <JobFormFields
+              values={formData}
+              onChange={(changes) =>
+                setFormData((current) => ({ ...current, ...changes }))
+              }
+            />
+            {editError && <FormError>{editError}</FormError>}
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -404,19 +317,24 @@ export default function JobApplicationCard({
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Changes"
-                )}
+                {isSubmitting && <Loader2 className="animate-spin" />}
+                {isSubmitting ? "Saving..." : "Save changes"}
               </Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={isConfirmingDelete}
+        onOpenChange={setIsConfirmingDelete}
+        title="Delete this job?"
+        description={`${job.position} at ${job.company} and its notes will be permanently deleted.`}
+        confirmLabel="Delete job"
+        onConfirm={handleDelete}
+        isPending={isDeleting}
+        error={deleteError}
+      />
     </>
   );
 }

@@ -1,146 +1,134 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image"; // 1. Import Next.js Image
-import { Button } from "./ui/button";
+import { usePathname } from "next/navigation";
+import { LayoutDashboard, User } from "lucide-react";
+import { useSession } from "@/lib/auth/auth-client";
+import { cn, getInitials } from "@/lib/utils";
+import { Logo } from "./logo";
+import { Avatar, AvatarFallback } from "./ui/avatar";
+import { buttonVariants } from "./ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "./ui/avatar";
 import SignOutButton from "./ui/sign-out-btn";
-import { useSession } from "@/lib/auth/auth-client";
-import { User } from "lucide-react";
-import { useState, useEffect } from "react";
 
 export default function Navbar() {
-  const [name, setName] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
+  const pathname = usePathname();
 
-   useEffect(() => {
-      if (session?.user) {
-        setName(session.user.name || "");
-        if (session.user.image) {
-          setAvatarUrl(session.user.image);
-        }
-      }
-    }, [session]);
-
- const initials = name
-    ? name
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "U";
+  const isAuthPage = pathname === "/sign-in" || pathname === "/sign-up";
+  const isHome = pathname === "/";
+  const isDashboard = pathname === "/dashboard";
+  const user = session?.user;
 
   return (
-    <nav className="border-b border-gray-200 bg-white">
-      <div className="container mx-auto flex h-16 items-center justify-between max-w-7xl">
-        {/* Logo */}
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-primary"
-        >
-          {/* 2. Render using the Image component */}
-          <Image
-            src="/hero-images/logo.png"
-            alt="Jobright Logo"
-            width={28}
-            height={28}
-            className="h-7 w-7 object-contain"
-          />
-          Jobright
+    <header
+      className={cn(
+        "sticky z-40",
+        isHome ? "page-container top-3 mt-3" : "top-0 border-b bg-card"
+      )}
+    >
+      <nav
+        aria-label="Main"
+        className={cn(
+          "flex h-16 items-center justify-between gap-2 sm:gap-4",
+          isHome
+            ? "rounded-2xl border bg-card/90 pr-3 pl-4 shadow-card backdrop-blur-md sm:pl-5"
+            : isDashboard
+              ? "page-container-wide"
+              : isAuthPage
+                ? "px-4 sm:px-6"
+                : "page-container"
+        )}
+      >
+        <Link href="/" className="flex rounded-lg">
+          <Logo />
         </Link>
 
-        {/* Auth Navigation */}
-        <div className="flex items-center gap-4">
-          {session?.user ? (
-            <>
-              <Link href="/dashboard">
-                <Button
-                  variant="ghost"
-                  className="text-gray-700 hover:text-black"
-                >
-                  Dashboard
-                </Button>
-              </Link>
+        {/* The sign-in and sign-up forms link to each other themselves. */}
+        {!isPending && !isAuthPage && !user && (
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link
+              href="/sign-in"
+              className={buttonVariants({
+                variant: "ghost",
+                className: "px-2 sm:px-4",
+              })}
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/sign-up"
+              className={buttonVariants({ className: "px-3 sm:px-4" })}
+            >
+              Get started
+            </Link>
+          </div>
+        )}
 
-              <DropdownMenu>
-                <DropdownMenuTrigger className="flex h-8 w-8 items-center justify-center rounded-full outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                  <Avatar className="h-8 w-8">
-                    {avatarUrl ? (
-                      <img
-                        src={avatarUrl}
-                        alt={name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <AvatarFallback className="bg-primary text-white">
-                        {initials}
-                      </AvatarFallback>
-                    )}
-                  </Avatar>
-                </DropdownMenuTrigger>
+        {user && (
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/dashboard"
+              aria-current={isDashboard ? "page" : undefined}
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                isDashboard && "bg-accent text-accent-foreground"
+              )}
+            >
+              <LayoutDashboard />
+              Dashboard
+            </Link>
 
-                <DropdownMenuContent className="w-56" align="end">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel className="font-normal">
-                      <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none">
-                          {session.user.name || "User"}
-                        </p>
-                        <p className="text-xs leading-none text-muted-foreground">
-                          {session.user.email}
-                        </p>
-                      </div>
-                    </DropdownMenuLabel>
-                  </DropdownMenuGroup>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Account menu"
+                className="flex size-10 items-center justify-center rounded-full"
+              >
+                <Avatar className="size-9 overflow-hidden">
+                  {user.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={user.image}
+                      alt=""
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <AvatarFallback className="bg-primary-tint font-medium text-primary-hover">
+                      {getInitials(user.name)}
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+              </DropdownMenuTrigger>
 
-                  <div className="my-1 h-px bg-slate-200 dark:bg-neutral-800" />
-
-                  {/* Added Link to Profile */}
-                  <DropdownMenuItem>
-                    <Link
-                      href="/profile"
-                      className="flex items-center gap-2 cursor-pointer"
-                    >
-                      <User className="h-4 w-4" />
-                      <span>Profile Settings</span>
-                    </Link>
-                  </DropdownMenuItem>
-
-                  <div className="my-1 h-px bg-slate-200 dark:bg-neutral-800" />
-
-                  <SignOutButton />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          ) : (
-            <>
-              <Link href="/sign-in">
-                <Button
-                  variant="ghost"
-                  className="text-gray-700 hover:text-black"
-                >
-                  Log In
-                </Button>
-              </Link>
-              <Link href="/sign-up">
-                <Button className="bg-primary hover:bg-primary/90">
-                  Start for free
-                </Button>
-              </Link>
-            </>
-          )}
-        </div>
-      </div>
-    </nav>
+              <DropdownMenuContent className="w-60" align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="space-y-1 py-2 font-normal">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {user.name}
+                    </p>
+                    <p className="truncate text-xs">{user.email}</p>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem render={<Link href="/profile" />}>
+                  <User />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <SignOutButton />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
+      </nav>
+    </header>
   );
 }

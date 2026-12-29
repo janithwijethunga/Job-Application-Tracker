@@ -1,6 +1,10 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { useState } from "react";
+import { Loader2, Plus } from "lucide-react";
+import { createJobApplication } from "@/lib/actions/job-applications";
+import { FormError } from "./form-error";
+import { JobFormFields, type JobFormValues } from "./job-form-fields";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -11,18 +15,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "./ui/dialog";
-import { Label } from "./ui/label";
-import { Input } from "./ui/input";
-import { Textarea } from "./ui/textarea";
-import React, { useState } from "react";
-import { createJobApplication } from "@/lib/actions/job-applications";
 
 interface CreateJobApplicationDialogProps {
   columnId: string;
+  columnName: string;
   boardId: string;
+  /** "primary" is the main page action, "column" sits at the foot of a column. */
+  variant?: "primary" | "column";
 }
 
-const INITIAL_FORM_DATA = {
+const INITIAL_FORM_DATA: JobFormValues = {
   company: "",
   position: "",
   location: "",
@@ -35,13 +37,19 @@ const INITIAL_FORM_DATA = {
 
 export default function CreateJobApplicationDialog({
   columnId,
+  columnName,
   boardId,
+  variant = "column",
 }: CreateJobApplicationDialogProps) {
   const [open, setOpen] = useState<boolean>(false);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setIsSubmitting(true);
+    setError("");
 
     try {
       const result = await createJobApplication({
@@ -59,120 +67,52 @@ export default function CreateJobApplicationDialog({
         setOpen(false);
       } else {
         console.error("Failed to create job: ", result.error);
+        setError("We couldn't add this job. Please try again.");
       }
     } catch (err) {
       console.error(err);
+      setError("We couldn't add this job. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger className="inline-flex w-full mb-4 items-center justify-start rounded-lg border-2 border-dashed border-input bg-background px-4 py-2 text-sm font-medium text-muted-foreground shadow-xs transition-colors hover:border-solid hover:bg-muted/50 hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-        <Plus className="mr-2 h-4 w-4" />
-        Add Job
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      {variant === "primary" ? (
+        <DialogTrigger render={<Button />}>
+          <Plus />
+          Add job
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger
+          render={
+            <Button
+              variant="ghost"
+              className="w-full justify-start px-3 text-muted-foreground hover:bg-card"
+            />
+          }
+        >
+          <Plus />
+          Add job
+          <span className="sr-only">to {columnName}</span>
+        </DialogTrigger>
+      )}
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Add Job Application</DialogTitle>
-          <DialogDescription>Track a new job application</DialogDescription>
+          <DialogTitle>Add a job</DialogTitle>
+          <DialogDescription>
+            It will be added to {columnName}. You can move it at any time.
+          </DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="company">Company *</Label>
-                <Input
-                  id="company"
-                  required
-                  value={formData.company}
-                  onChange={(e) =>
-                    setFormData({ ...formData, company: e.target.value })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="position">Position *</Label>
-                <Input
-                  id="position"
-                  required
-                  value={formData.position}
-                  onChange={(e) =>
-                    setFormData({ ...formData, position: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="location">Location</Label>
-                <Input
-                  id="location"
-                  value={formData.location}
-                  onChange={(e) =>
-                    setFormData({ ...formData, location: e.target.value })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="salary">Salary</Label>
-                <Input
-                  id="salary"
-                  placeholder="e.g., $100k - $150k"
-                  value={formData.salary}
-                  onChange={(e) =>
-                    setFormData({ ...formData, salary: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="jobUrl">Job URL</Label>
-              <Input
-                id="jobUrl"
-                type="url"
-                placeholder="https://..."
-                value={formData.jobUrl}
-                onChange={(e) =>
-                  setFormData({ ...formData, jobUrl: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tags">Tags (comma-separated)</Label>
-              <Input
-                id="tags"
-                placeholder="React, Tailwind, High Pay"
-                value={formData.tags}
-                onChange={(e) =>
-                  setFormData({ ...formData, tags: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                rows={3}
-                placeholder="Brief description of the role..."
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="notes">Notes</Label>
-              <Textarea
-                id="notes"
-                rows={4}
-                value={formData.notes}
-                onChange={(e) =>
-                  setFormData({ ...formData, notes: e.target.value })
-                }
-              />
-            </div>
-          </div>
-
+        <form className="space-y-5" onSubmit={handleSubmit}>
+          <JobFormFields
+            values={formData}
+            onChange={(changes) =>
+              setFormData((current) => ({ ...current, ...changes }))
+            }
+          />
+          {error && <FormError>{error}</FormError>}
           <DialogFooter>
             <Button
               type="button"
@@ -181,7 +121,10 @@ export default function CreateJobApplicationDialog({
             >
               Cancel
             </Button>
-            <Button type="submit">Add Application</Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="animate-spin" />}
+              {isSubmitting ? "Adding..." : "Add job"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

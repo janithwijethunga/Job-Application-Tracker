@@ -1,21 +1,6 @@
 "use client";
 
 import { Board, Column, JobApplication } from "@/lib/models/models.types";
-import {
-  Award,
-  Calendar,
-  CheckCircle2,
-  Mic,
-  MoreVertical,
-  Trash2,
-  XCircle,
-} from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
 import CreateJobApplicationDialog from "./create-job-dialog";
 import {
   closestCorners,
@@ -23,15 +8,20 @@ import {
   DragEndEvent,
   DragOverlay,
   DragStartEvent,
-  PointerSensor,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
 import JobApplicationCard from "./job-application-card";
 import { useBoard } from "@/lib/hooks/useBoards";
+import { getStage } from "@/lib/stages";
+import { cn } from "@/lib/utils";
 import {
   SortableContext,
+  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
@@ -40,58 +30,15 @@ import { CSS } from "@dnd-kit/utilities";
 
 interface KanbanBoardProps {
   board: Board;
-  userId: string;
 }
-
-interface ColConfig {
-  badgeBg: string;
-  badgeText: string;
-  dotColor: string;
-  icon: React.ReactNode;
-}
-
-const COLUMN_CONFIG: Array<ColConfig> = [
-  {
-    badgeBg: "bg-sky-50 dark:bg-sky-950/40",
-    badgeText: "text-sky-700 dark:text-sky-300",
-    dotColor: "bg-sky-500",
-    icon: <Calendar className="h-3.5 w-3.5" />,
-  },
-  {
-    badgeBg: "bg-purple-50 dark:bg-purple-950/40",
-    badgeText: "text-purple-700 dark:text-purple-300",
-    dotColor: "bg-purple-500",
-    icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-  },
-  {
-    badgeBg: "bg-amber-50 dark:bg-amber-950/40",
-    badgeText: "text-amber-700 dark:text-amber-300",
-    dotColor: "bg-amber-500",
-    icon: <Mic className="h-3.5 w-3.5" />,
-  },
-  {
-    badgeBg: "bg-emerald-50 dark:bg-emerald-950/40",
-    badgeText: "text-emerald-700 dark:text-emerald-300",
-    dotColor: "bg-emerald-500",
-    icon: <Award className="h-3.5 w-3.5" />,
-  },
-  {
-    badgeBg: "bg-rose-50 dark:bg-rose-950/40",
-    badgeText: "text-rose-700 dark:text-rose-300",
-    dotColor: "bg-rose-500",
-    icon: <XCircle className="h-3.5 w-3.5" />,
-  },
-];
 
 function DroppableColumn({
   column,
-  config,
   boardId,
   sortedColumns,
   isMounted,
 }: {
   column: Column;
-  config: ColConfig;
   boardId: string;
   sortedColumns: Column[];
   isMounted: boolean;
@@ -105,49 +52,39 @@ function DroppableColumn({
     disabled: !isMounted,
   });
 
+  const stage = getStage(column.name);
   const sortedJobs =
     column.jobApplications?.slice().sort((a, b) => a.order - b.order) || [];
 
   return (
-    <div
+    <section
       ref={isMounted ? setNodeRef : undefined}
-      className={`flex w-80 shrink-0 flex-col rounded-2xl border transition-all duration-200 ${
-        isOver
-          ? "border-primary/50 bg-primary/5 shadow-sm ring-2 ring-primary/20 dark:border-primary/50 dark:bg-primary/10"
-          : "border-slate-200/80 bg-slate-50/60 dark:border-neutral-800 dark:bg-neutral-900/40"
-      }`}
+      aria-label={column.name}
+      className={cn(
+        "flex min-h-80 w-72 shrink-0 flex-col rounded-2xl bg-muted transition-colors lg:w-auto lg:min-w-64 lg:flex-1 lg:basis-0",
+        isOver && "bg-primary-tint ring-2 ring-primary/40 ring-inset"
+      )}
     >
-      {/* Column Header */}
-      <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 px-3 pt-3 pb-1">
+        <h2
+          className={cn(
+            "flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold",
+            stage.tint
+          )}
+        >
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ring-black/5 dark:ring-white/10 ${config.badgeBg} ${config.badgeText}`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${config.dotColor}`} />
-            {config.icon}
-            {column.name}
-          </span>
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-200/70 px-1.5 text-[11px] font-semibold text-slate-600 dark:bg-neutral-800 dark:text-neutral-400">
-            {sortedJobs.length}
-          </span>
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700 focus:outline-none dark:hover:bg-neutral-800 dark:hover:text-neutral-200">
-            <MoreVertical className="h-4 w-4" />
-            <span className="sr-only">Column actions</span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete Column
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            aria-hidden="true"
+            className={cn("size-2 rounded-full", stage.dot)}
+          />
+          {column.name}
+        </h2>
+        <span className="text-sm text-muted-foreground tabular-nums">
+          {sortedJobs.length}
+          <span className="sr-only"> jobs</span>
+        </span>
       </div>
 
-      {/* Cards Body */}
-      <div className="flex flex-1 flex-col gap-2.5 p-3">
+      <div className="flex flex-1 flex-col gap-2 p-2">
         {isMounted ? (
           <SortableContext
             items={sortedJobs.map((job) => job._id)}
@@ -173,21 +110,18 @@ function DroppableColumn({
         )}
 
         {sortedJobs.length === 0 && (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-10 text-center dark:border-neutral-800">
-            <p className="text-xs font-medium text-slate-400 dark:text-neutral-500">
-              No applications yet
-            </p>
-            <p className="text-[11px] text-slate-400/80 dark:text-neutral-600">
-              Drag cards here or click below
-            </p>
-          </div>
+          <p className="px-2 pt-2 pb-1 text-sm text-muted-foreground">
+            {stage.emptyText}
+          </p>
         )}
 
-        <div className="mt-1">
-          <CreateJobApplicationDialog columnId={column._id} boardId={boardId} />
-        </div>
+        <CreateJobApplicationDialog
+          columnId={column._id}
+          columnName={column.name}
+          boardId={boardId}
+        />
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -205,12 +139,15 @@ function SortableJobCard({
     transition,
     isDragging,
     setNodeRef,
+    setActivatorNodeRef,
   } = useSortable({
     id: job._id,
     data: {
       type: "job",
       job,
     },
+    // The card contains its own link and menu, so it can't be a button itself.
+    attributes: { role: "group", roleDescription: "draggable job" },
   });
 
   const style = {
@@ -224,13 +161,19 @@ function SortableJobCard({
       <JobApplicationCard
         job={job}
         columns={columns}
-        dragHandleProps={{ ...attributes, ...listeners }}
+        dragHandleProps={{
+          ...attributes,
+          ...listeners,
+          "aria-label": `${job.position} at ${job.company}`,
+          // Keyboard dragging only starts from the card, not its menu or link.
+          ref: setActivatorNodeRef,
+        }}
       />
     </div>
   );
 }
 
-export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
+export default function KanbanBoard({ board }: KanbanBoardProps) {
   const [mounted, setMounted] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const { columns, moveJob } = useBoard(board);
@@ -243,10 +186,20 @@ export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
     columns?.slice().sort((a, b) => a.order - b.order) || [];
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: {
         distance: 5,
       },
+    }),
+    // A short press starts a drag, so a swipe can still scroll the board.
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 200,
+        tolerance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
 
@@ -351,27 +304,24 @@ export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
     .flatMap((col) => col.jobApplications || [])
     .find((job) => job._id === activeId);
 
+  // `relative` keeps the visually hidden labels inside the scroll area.
   const columnList = (
-    <div className="flex items-start gap-5 overflow-x-auto pb-6 pt-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-slate-200 dark:scrollbar-thumb-neutral-800">
-      {sortedColumns.map((col, index) => {
-        const config = COLUMN_CONFIG[index % COLUMN_CONFIG.length];
-        return (
-          <DroppableColumn
-            key={col._id}
-            column={col}
-            config={config}
-            boardId={board._id}
-            sortedColumns={sortedColumns}
-            isMounted={mounted}
-          />
-        );
-      })}
+    <div className="relative -m-1 flex items-stretch gap-4 overflow-x-auto p-1 pb-4">
+      {sortedColumns.map((col) => (
+        <DroppableColumn
+          key={col._id}
+          column={col}
+          boardId={board._id}
+          sortedColumns={sortedColumns}
+          isMounted={mounted}
+        />
+      ))}
     </div>
   );
 
   // During SSR and initial client hydration, render static HTML without dnd-kit dynamic listeners/aria attributes
   if (!mounted) {
-    return <div className="relative">{columnList}</div>;
+    return columnList;
   }
 
   return (
@@ -382,11 +332,11 @@ export default function KanbanBoard({ board, userId }: KanbanBoardProps) {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="relative">{columnList}</div>
+      {columnList}
 
       <DragOverlay dropAnimation={null}>
         {activeJob ? (
-          <div className="rotate-2 cursor-grabbing shadow-2xl ring-2 ring-primary/25">
+          <div className="cursor-grabbing rounded-xl shadow-raised ring-2 ring-primary/30">
             <JobApplicationCard job={activeJob} columns={sortedColumns} />
           </div>
         ) : null}

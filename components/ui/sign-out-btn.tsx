@@ -2,6 +2,7 @@
 
 import { signOut } from "@/lib/auth/auth-client";
 import { useRouter } from "next/navigation";
+import { LogOut } from "lucide-react";
 import { DropdownMenuItem } from "./dropdown-menu";
 
 export default function SignOutButton() {
@@ -14,11 +15,12 @@ export default function SignOutButton() {
         if (result.data) {
           router.push("/sign-in");
         } else {
-          alert("Error signing out");
+          alert("We couldn't sign you out. Please try again.");
         }
       }}
     >
-      Log Out
+      <LogOut />
+      Sign out
     </DropdownMenuItem>
   );
 }

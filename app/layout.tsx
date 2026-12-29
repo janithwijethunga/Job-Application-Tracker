@@ -14,8 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Jobright",
-  description: "GTrack Your Job Applications with Jobright",
+  title: {
+    default: "Jobright | Job application tracker",
+    template: "%s | Jobright",
+  },
+  description:
+    "Save job postings and track every application from wish list to offer on one simple board.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -25,7 +29,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+      <body className="flex min-h-full flex-col font-sans" suppressHydrationWarning>
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          Skip to content
+        </a>
         <Navbar />
         {children}
       </body>

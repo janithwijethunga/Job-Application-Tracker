@@ -121,7 +121,7 @@ The application uses a modern UI architecture with:
 - Lucide icons.
 - Interactive dialogs and dropdown menus.
 - Loading states and skeleton components.
-- Light and dark interface styling.
+- A light theme defined by design tokens in `app/globals.css`.
 - Client-side drag-and-drop interactions.
 
 ### 🚀 7. Optimistic Board Interactions
@@ -371,6 +371,16 @@ SEED_USER_ID=
 No composite indexes are required. The Firebase Admin SDK needs Node.js 22 or later.
 
 To develop without a Firebase project, run `firebase emulators:start --only firestore --project demo-jobright` (requires Java 25 or later) and set `FIREBASE_PROJECT_ID=demo-jobright` and `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
+
+---
+
+## 📷 Photo Credits
+
+The photos in `public/photos/` are from [Unsplash](https://unsplash.com/license), by
+[Mikey Harris](https://unsplash.com/photos/macbook-air-on-brown-wooden-table-hRlna96fZOI) ([second photo](https://unsplash.com/photos/macbook-pro-beside-green-plant-on-table-qVnyj4NYLZs)),
+[Nick Morrison](https://unsplash.com/photos/macbook-pro-near-white-open-book-FHnnjk1Yj7Y), and
+[Dagny Reese](https://unsplash.com/photos/clear-drinking-glass-on-brown-wooden-table-sTo3IYhYC_c).
+The profile cover is Jobright artwork.
 
 ---
 
