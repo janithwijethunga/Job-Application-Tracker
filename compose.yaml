@@ -1,0 +1,8 @@
+services:
+  jobright:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      BETTER_AUTH_URL: http://localhost:3000
