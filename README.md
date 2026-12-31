@@ -18,7 +18,7 @@ A Kanban board for tracking job applications, from wish list to offer.
 
 ## Tech stack
 
-Next.js (App Router), React, TypeScript, Tailwind CSS, Base UI, dnd-kit, Better Auth, Cloud Firestore, Cloudinary, Vitest. Hosted on Vercel.
+Next.js (App Router), React, TypeScript, Tailwind CSS, Base UI, dnd-kit, Better Auth, Cloud Firestore, Cloudinary, Vitest, Docker, and GitHub Actions. Hosted on Vercel.
 
 ## How it works
 
@@ -31,7 +31,7 @@ Next.js (App Router), React, TypeScript, Tailwind CSS, Base UI, dnd-kit, Better 
 You need Node.js 24.12 or later, a Firebase project with Firestore, a Cloudinary account, and a Resend account.
 
 1. Run `npm install`.
-2. Create `.env.local`:
+2. Create a `.env` file:
 
    ```dotenv
    FIREBASE_PROJECT_ID=
@@ -49,6 +49,18 @@ You need Node.js 24.12 or later, a Firebase project with Firestore, a Cloudinary
 3. Run `firebase deploy --only firestore:rules --project <project-id>`.
 4. Run `npm run dev`.
 
+### With Docker
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and the same accounts, but not Node.js. Clone the repository, create the `.env` file above, then run:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000. To stop the app, press Ctrl + C and run `docker compose down`. The image does not contain your `.env` file: Docker Compose passes the values in when the app starts.
+
+### Sample jobs and commands
+
 To add sample jobs, set `SEED_USER_ID` to your user ID and run `npm run seed:jobs`. This replaces that user's existing jobs.
 
 | Command | What it does |
@@ -59,7 +71,7 @@ To add sample jobs, set `SEED_USER_ID` to your user ID and run `npm run seed:job
 
 ## Credits
 
-Started from [PedroTech's Next.js course](https://youtu.be/vCIsrOGNhas). I then moved it from MongoDB to Firestore, redesigned the interface, and added profiles, private CV uploads, password reset, tests, and CI.
+Started from [PedroTech's Next.js course](https://youtu.be/vCIsrOGNhas). I then moved it from MongoDB to Firestore, redesigned the interface, and added profiles, private CV uploads, password reset, tests, CI, and a Docker setup.
 
 Photos are from [Unsplash](https://unsplash.com/license), by Mikey Harris, Nick Morrison, and Dagny Reese.
 
