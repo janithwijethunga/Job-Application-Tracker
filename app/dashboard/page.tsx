@@ -9,7 +9,10 @@ import { getUserBoard, initializeUserBoard } from "@/lib/data/boards";
 import { getStage } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = {
+  title: "Dashboard",
+  robots: { index: false },
+};
 
 async function getBoard(userId: string) {
   "use cache";

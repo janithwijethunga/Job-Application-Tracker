@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -5,10 +6,30 @@ import { FeatureTiles } from "@/components/feature-tiles";
 import { Logo } from "@/components/logo";
 import ProductPreview from "@/components/product-preview";
 import { buttonVariants } from "@/components/ui/button";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 import { STAGES } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 import deskPlantPhoto from "@/public/photos/desk-plant.webp";
 import notebookPhoto from "@/public/photos/notebook-coffee.webp";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+// Tells search engines what this site is: https://schema.org/WebApplication
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Jobright",
+  url: SITE_URL,
+  description: SITE_DESCRIPTION,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Any",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  author: {
+    "@type": "Person",
+    name: "Janith Wijethunga",
+    url: "https://janithwijethunga.me",
+  },
+};
 
 const STEPS = [
   {
@@ -31,6 +52,10 @@ const STEPS = [
 export default function Home() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
       <main id="main" className="flex-1">
         {/* Hero */}
         <section className="page-container grid items-end gap-8 pt-14 pb-12 sm:pt-24 sm:pb-16 lg:grid-cols-12">
