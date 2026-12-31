@@ -4,6 +4,8 @@ import "./globals.css";
 import Navbar from "@/components/navbar";
 import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 
+
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -21,6 +23,7 @@ export const metadata: Metadata = {
     template: "%s | Jobright",
   },
   description: SITE_DESCRIPTION,
+  authors: [{ name: "Janith Wijethunga", url: "https://janithwijethunga.me" }],
   openGraph: { type: "website", siteName: "Jobright", locale: "en_US" },
   twitter: { card: "summary_large_image" },
 };
